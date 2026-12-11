@@ -1,0 +1,33 @@
+{
+  "id": "./",
+  "name": "Ankira — Portail Admin",
+  "short_name": "Ankira Admin",
+  "description": "Portail autonome réservé à l’administration Ankira : suivi, veille, communications et accompagnement privé.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f6f6",
+  "theme_color": "#0a2c3b",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./icons/admin-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/admin-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/admin-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

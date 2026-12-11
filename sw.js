@@ -1,0 +1,19 @@
+/* Portail Admin — cache de fichiers statiques uniquement ; aucun cache d'API ou de pièce privée. */
+const VERSION='30.0.0';
+const SCOPE=self.registration.scope;
+const PREFIX='ankira-admin-pwa:'+SCOPE+':';
+const CACHE=PREFIX+VERSION;
+const ASSETS=['index.html','admin-pwa.js','manifest.webmanifest','icons/admin-192.png','icons/admin-512.png','icons/admin-maskable-512.png','icons/apple-touch-icon.png'];
+const URLS=ASSETS.map(path=>new URL(path,SCOPE).href);
+const ENTRY=new URL('index.html',SCOPE).href;
+self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);try{await cache.addAll(URLS.map(url=>new Request(url,{cache:'reload'})))}catch(error){await caches.delete(CACHE);throw error}})()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith(PREFIX)&&key!==CACHE)await caches.delete(key);await self.clients.claim()})()));
+self.addEventListener('message',event=>{if(event.data?.type==='ANKIRA_ADMIN_VERSION'){event.ports?.[0]?.postMessage({version:VERSION,scope:SCOPE});return}if(event.data?.type==='ANKIRA_ADMIN_ACTIVATE_UPDATE')event.waitUntil((async()=>{const client=event.source?.id?await self.clients.get(event.source.id):null;if(client?.url.startsWith(SCOPE))await self.skipWaiting()})())});
+self.addEventListener('fetch',event=>{
+ const req=event.request;if(req.method!=='GET')return;
+ const url=new URL(req.url),scope=new URL(SCOPE);
+ if(url.origin!==scope.origin||url.search||!url.pathname.startsWith(scope.pathname))return;
+ const navigation=req.mode==='navigate'&&(url.href===SCOPE||url.href===ENTRY);
+ if(!navigation&&!URLS.includes(url.href))return;
+ event.respondWith((async()=>{const cache=await caches.open(CACHE),response=await cache.match(navigation?ENTRY:req.url);return response||fetch(req)})());
+});

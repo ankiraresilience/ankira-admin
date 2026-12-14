@@ -1,9 +1,9 @@
 /* Portail Admin — cache de fichiers statiques uniquement ; aucun cache d'API ou de pièce privée. */
-const VERSION='30.2.0';
+const VERSION='30.3.0';
 const SCOPE=self.registration.scope;
 const PREFIX='ankira-admin-pwa:'+SCOPE+':';
 const CACHE=PREFIX+VERSION;
-const ASSETS=['device-advisor-admin.js','admin-data.js','index.html','admin-pwa.js','manifest.webmanifest','icons/admin-192.png','icons/admin-512.png','icons/admin-maskable-512.png','icons/apple-touch-icon.png'];
+const ASSETS=['admin-current-data.js','device-advisor-admin.js','admin-data.js','index.html','admin-pwa.js','manifest.webmanifest','icons/admin-192.png','icons/admin-512.png','icons/admin-maskable-512.png','icons/apple-touch-icon.png'];
 const URLS=ASSETS.map(path=>new URL(path,SCOPE).href);
 const ENTRY=new URL('index.html',SCOPE).href;
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);try{await cache.addAll(URLS.map(url=>new Request(url,{cache:'reload'})))}catch(error){await caches.delete(CACHE);throw error}})()));

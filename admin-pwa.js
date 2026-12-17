@@ -1,6 +1,6 @@
 /* Ankira Admin autonome — aucune session Auth, pièce ou donnée client dans le cache PWA. */
 (()=>{'use strict';
-const VERSION='30.3.0',el=id=>document.getElementById(id);let registration=null,promptEvent=null,reloadApproved=false,hadController=!!navigator.serviceWorker?.controller;let checking=false;
+const VERSION='30.4.0',el=id=>document.getElementById(id);let registration=null,promptEvent=null,reloadApproved=false,hadController=!!navigator.serviceWorker?.controller;let checking=false;
 const installed=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const status=t=>el('adminPwaStatus').textContent=t;
 function network(){el('adminPwaNetwork').textContent=navigator.onLine?'Navigateur en ligne · accès serveur à vérifier':'Hors connexion · accès serveur indisponible';el('adminPwaNetwork').dataset.offline=String(!navigator.onLine)}

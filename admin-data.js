@@ -1,7 +1,7 @@
 /* Data stays in memory until the administrator explicitly downloads it. */
 (()=>{'use strict';
 const $=id=>document.getElementById(id),host=$('usageAdmin')||$('devices');if(!host)return;
-const box=document.createElement('section');box.className='box';box.innerHTML='<h3>Dossiers complets des quatre applications</h3><p class="helper">Uniquement les appareils ayant activé le partage complet. Identités déclarées, non vérifiées. Les dates indiquent la dernière copie reçue pour chaque application ; un module absent ne signifie pas un inventaire vide.</p><div class="actions"><button type="button" class="secondary" data-full-load>Charger les dossiers partagés</button><button type="button" class="secondary" data-full-next hidden>Page suivante</button></div><p data-full-status role="status"></p><div data-full-list></div>';host.append(box);
+const box=document.createElement('section');box.className='box';box.innerHTML='<h3>Actions prioritaires et dossiers des foyers</h3><p class="helper">Uniquement les appareils ayant activé le partage complet. Identités déclarées, non vérifiées. Les dates indiquent la dernière copie reçue pour chaque application ; un module absent ne signifie pas un inventaire vide.</p><div class="actions"><button type="button" class="secondary" data-full-load>Charger les dossiers partagés</button><button type="button" class="secondary" data-full-next hidden>Page suivante</button></div><p data-full-status role="status"></p><div data-full-list></div>';host.append(box);
 const el=k=>box.querySelector('[data-full-'+k+']');let cursor=null,epoch=0;
 async function call(action,extra={}){
  const token=$('secret')?.value.trim();if(!token)throw Error('Renseignez le jeton administrateur.');
@@ -17,11 +17,15 @@ async function load(next=false){const stamp=epoch;el('load').disabled=true;el('n
   const title=document.createElement('strong');title.textContent=p.display_name||p.email||'Appareil '+d.id;
   const desc=document.createElement('p');desc.textContent='Réf. '+d.id+' · CP '+(p.postal_code||'non renseigné')+(p.email?' · '+p.email:'');
   const detail=document.createElement('p');detail.textContent=d.modules.length?d.modules.map(m=>m.application+' : '+new Date(m.received_at).toLocaleString('fr-FR')).join(' · '):'Aucune copie reçue / dossier supprimé.';
-  const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='Télécharger le dossier JSON';b.disabled=!d.modules.length;
-  b.onclick=async()=>{const stamp=epoch;b.disabled=true;try{const dossier=await call('admin_get',{device_id:d.id});if(stamp!==epoch)return;
-   const blob=new Blob([JSON.stringify(dossier,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Ankira_Dossier_'+d.id+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);el('status').textContent='Dossier téléchargé : '+d.id;
+  const actions=document.createElement('section'),heading=document.createElement('h4');heading.textContent='Accompagnement demandé — trois actions prioritaires';actions.append(heading);const selection=AnkiraAccompaniment.selection(d.modules.find(m=>m.application==='mon-ankira')?.profile?.accompaniment),list=document.createElement('ol');for(let i=0;i<3;i++){const li=document.createElement('li'),p=selection.selected[i];li.textContent=p?p.title+' — '+p.transmission:'Action à choisir';list.append(li)}actions.append(list);
+  const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='Récupérer les informations de ce foyer et des actions sélectionnées';b.disabled=!d.modules.length;
+  b.onclick=async()=>{const stamp=epoch;b.disabled=true;try{if(stamp!==epoch)return;
+   const apiURL=new URL($('api').value),apiBase=apiURL.origin;
+   const token=$('secret').value.trim(),result=await AnkiraAccompaniment.fetchBundle({base:apiBase,token,deviceId:d.id,guard:()=>stamp===epoch&&token===$('secret').value.trim()&&apiURL.href===$('api').value});if(stamp!==epoch)return;
+   const next=AnkiraAccompaniment.selection(AnkiraAccompaniment.snapshot(result.dossier),result.confirmed);list.replaceChildren(...[0,1,2].map(i=>{const li=document.createElement('li'),p=next.selected[i];li.textContent=p?p.title+' — '+p.transmission:'Action à choisir';return li}));AnkiraAccompaniment.download(result.export);el('status').textContent='Fichier du foyer téléchargé : actions et données reçues des applications. '+result.export.avertissements.join(' ');
+
   }catch(e){if(stamp===epoch)el('status').textContent='Téléchargement impossible : '+e.message;}finally{b.disabled=false;}};
-  row.append(title,desc,detail,b);el('list').append(row);
+  row.append(title,desc,detail,actions,b);el('list').append(row);
  }
  cursor=j.next_cursor;el('next').hidden=!cursor;el('status').textContent='Dossiers chargés. Consultez la date de chaque module avant votre analyse.';
  }catch(e){if(stamp===epoch)el('status').textContent='Dossiers indisponibles : '+e.message;}finally{el('load').disabled=false;el('next').disabled=false;}}

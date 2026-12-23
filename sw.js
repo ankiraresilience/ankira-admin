@@ -1,5 +1,5 @@
 /* Portail Admin — cache de fichiers statiques uniquement ; aucun cache d'API ou de pièce privée. */
-const VERSION='30.14.0';
+const VERSION='30.15.0';
 const SCOPE=self.registration.scope;
 const PREFIX='ankira-admin-pwa:'+SCOPE+':';
 const CACHE=PREFIX+VERSION;

@@ -12,6 +12,14 @@ function foodAlloc(row){return obj(row?.kit72Allocations)||((row?.kit72Bag&&num(
 function record(data,name,key){const r=rowsFor(data,name)[0];return {record:r||null,value:obj(r?.payload?.records?.[key])};}
 function sumKnown(values){return {known:values.reduce((s,v)=>s+(num(v)||0),0),unknown:values.filter(v=>num(v)===null).length};}
 function foodSignature(food){const rows=list(food?.items).map(i=>[i.id,i.qty??null,i.weight??null,i.kit72GrossKg??null,Object.entries(foodAlloc(i)).sort(([a],[b])=>a.localeCompare(b))]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));const text=JSON.stringify(rows);let h=2166136261;for(let i=0;i<text.length;i++)h=Math.imul(h^text.charCodeAt(i),16777619);return(h>>>0).toString(16)+':'+text.length;}
+function waterObjective45(w,pot,raw,daily){
+ const n=x=>Number.isFinite(Number(x))&&Number(x)>=0?Number(x):0;
+ const filters=(w.filters||[]).filter(f=>f.used!==''&&f.used!=null&&n(f.life)>n(f.used)&&n(f.daily)>0);
+ let days=daily>0?pot/daily:null,liters=0;
+ if(daily>0&&raw>0&&filters.length){let lo=days,hi=(pot+Math.min(raw,filters.reduce((s,f)=>s+Math.max(0,n(f.life)-n(f.used)),0)))/daily;for(let i=0;i<60;i++){const mid=(lo+hi)/2,possible=Math.min(raw,filters.reduce((s,f)=>s+Math.min(n(f.life)-n(f.used),n(f.daily)*mid),0));if(pot+possible>=daily*mid-1e-8)lo=mid;else hi=mid;}liters=Math.max(0,lo*daily-pot);}
+ const included=w.includeRawInGoal===true&&liters>0;
+ return {raw_included_in_goal:included,raw_goal_confirmed_at:w.rawGoalConfirmedAt||null,raw_treatable_liters:liters,objective_liters:pot+(included?liters:0),objective_autonomy_days:daily>0?(pot+(included?liters:0))/daily:null};
+}
 function model(data,confirmed=null){
  const water=record(data,'eau','ankira_eau_v2'),food=record(data,'alimentation','ankira-food-v1'),plan=record(data,'plan72h','ankira.plan72h.v1'),mon=record(data,'mon-ankira','mon-ankira.profile.v1');
  const metadata=[mon.record,...list(data.records)].map(r=>r?.payload?.profile).find(p=>p?.display_name||p?.email)||mon.record?.payload?.profile||{};
@@ -21,6 +29,7 @@ function model(data,confirmed=null){
  const raw=stocks?sumKnown(stocks.filter(x=>x?.type!=='Eau potable').map(x=>x?.volume)):null;
  let daily=null;const w=water.value;
  if(w&&['adults','children','humanLiters','dogs','dogLiters','cats','catLiters','other'].every(k=>num(w[k])!==null))daily=(num(w.adults)+num(w.children))*num(w.humanLiters)+num(w.dogs)*num(w.dogLiters)+num(w.cats)*num(w.catLiters)+num(w.other);
+ const waterObjective=water.value&&potable&&!potable.unknown&&raw&&!raw.unknown?waterObjective45(water.value,potable.known,raw.known,daily):null;
  const autonomy=potable&&!potable.unknown&&daily>0?potable.known/daily:null;
  const items=Array.isArray(food.value?.items)?food.value.items:null;
  const active=items?items.filter(i=>i&&num(i.qty)!==0):[];
@@ -38,7 +47,7 @@ function model(data,confirmed=null){
   return {name,carrier:b.carrier||'Non renseigné',equipment,packedFood,snacks,waterL,waterUnknown:waterEntries.length?waterKnown.unknown:waterL===null?1:0,plannedWater:list(b.waterEntries72).filter(e=>e?.status==='planned').length,hasContents:equipment.length>0||packedFood.length>0||snacks.some(e=>num(e.qty)>0)||waterL>0,knownKg:num(estimate?.knownKg),unknownWeights:num(estimate?.unknownWeights)};
  });
  const choiceAvailable=!!root.AnkiraAccompaniment?.snapshot(data)||Array.isArray(confirmed?.priorities);
- return {water,food,plan,mon,metadata,choice,choiceAvailable,stocks,potable,raw,daily,autonomy,items,active,knownItems,unknownItems,foodDays,bags:bags?bagRows:null,household:mon.value};
+ return {water,food,plan,mon,metadata,choice,choiceAvailable,stocks,potable,raw,daily,autonomy,waterObjective,items,active,knownItems,unknownItems,foodDays,bags:bags?bagRows:null,household:mon.value};
 }
 function node(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
 function p(parent,text,cls){parent.append(node('p',text,cls));}
@@ -59,6 +68,7 @@ function render(container,data,{confirmed=null,showActions=true,warnings=[]}={})
  for(const warning of warnings.filter(Boolean))p(rootNode,warning,'household-warning');
  const grid=node('div',undefined,'household-metrics');rootNode.append(grid);
  metric(grid,'Eau potable',volume(m.potable),m.water.value?'Autonomie boisson/cuisine : '+days(m.autonomy)+'. Hors hygiène.':'Module Eau à synchroniser.');
+ if(m.waterObjective?.raw_included_in_goal)metric(grid,'Objectif Eau avec réserve à traiter',days(m.waterObjective.objective_autonomy_days),'Choix déclaré par le foyer · '+fmt(m.waterObjective.raw_treatable_liters)+' L d’eau brute inclus. Potabilité non certifiée.');
  metric(grid,'Alimentation',m.items?m.knownItems.length+' référence(s) en stock'+(m.unknownItems.length?' · '+m.unknownItems.length+' à préciser':''):'Non disponible',m.items?'Autonomie énergétique enregistrée : '+days(m.foodDays)+'.':'Module Alimentation à synchroniser.');
  metric(grid,'Sacs',m.bags?m.bags.length+' sac(s) enregistré(s)':'Non disponible',m.bags?m.bags.filter(b=>b.hasContents).length+' avec du contenu déclaré · '+m.bags.filter(b=>!b.hasContents).length+' sans contenu connu.':'Module Plan 72 h à synchroniser.');
  if(showActions){const a=node('section',undefined,'household-actions');a.append(node('h4','Les trois actions choisies'));const ol=node('ol');for(let i=0;i<3;i++){const action=m.choice.selected[i],li=node('li');li.append(node('strong',action?.title||(m.choiceAvailable?'Non encore choisie':'Choix non reçu')));if(action){p(li,action.transmission||'État de transmission à préciser','helper');if(action.objective)p(li,'Objectif : '+action.objective);}ol.append(li);}a.append(ol);p(a,'Budget déclaré : '+(num(m.choice.budget)!==null?fmt(m.choice.budget)+' €':'non renseigné')+' · Temps disponible : '+(num(m.choice.minutes)!==null?fmt(m.choice.minutes)+' min/semaine':'non renseigné'));if(!m.choiceAvailable)p(a,'Choix des actions non reçus : synchronisez Mon Ankira pour les consulter.','household-warning');rootNode.append(a);}
